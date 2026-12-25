@@ -1,7 +1,7 @@
 // La casa-taller a la luz de la mañana. Solo trabaja quien tiene trabajo real.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { taller } from './taller.js?v=b6ce3d02e0';
+import { taller } from './taller.js?v=842084a624';
 
 const SALA = { radar: [-10.4, -4.55, 6.9], analisis: [-4.2, -4.55, 5.3], narrativa: [2.1, -4.55, 7.1], direccion: [9.85, -4.55, 8.2], contacto: [8.95, 4.75, 10], cierre: [-0.7, 4.75, 9.1], mercadeo: [-9.6, 4.75, 8.5] };
 const PARADA = { senal: [-11.5, -0.95], verificado: [-8.6, -0.95], calificado: [-4.1, -0.95], mensaje: [1.6, -0.95], aprobado: [8.2, -0.95], contactado: [9.6, 1.25], reunion: [5.8, 1.25], propuesta: [0.4, 1.25], cliente: [-4.6, 1.25] };

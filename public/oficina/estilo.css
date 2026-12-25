@@ -14,8 +14,9 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .cabeza img { display: block; }
 .cabeza h1 { font-size: 15px; font-weight: 500; line-height: 1; color: var(--media); }
 .taller { display: grid; grid-template-columns: minmax(0, 1fr) 392px; min-height: 0; }
-.maqueta { position: relative; display: grid; grid-template-rows: minmax(0, 1fr) auto; min-width: 0; min-height: 0; overflow: hidden; }
-.maqueta canvas { display: block; width: 100%; height: 100%; min-height: 0; touch-action: none; cursor: grab; }
+.maqueta { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; }
+/* El alto lo reparte la columna: con «height: 100%» Safari tapaba los botones. */
+.maqueta canvas { display: block; flex: 1 1 0; width: 100%; height: 0; min-height: 0; touch-action: none; cursor: grab; }
 .cargando { position: absolute; inset: 0; display: grid; place-content: center; color: var(--media); pointer-events: none; }
 .rotulos { position: absolute; inset: 0; pointer-events: none; }
 .rotulo { position: absolute; left: 0; top: 0; pointer-events: auto; padding: 5px 10px; font-size: 14px; font-weight: 600; line-height: 1.2; white-space: nowrap; background: var(--alto); border-radius: 6px; box-shadow: 0 1px 3px rgb(60 45 20 / .18); }
@@ -23,7 +24,7 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .globo { position: absolute; left: 0; top: 0; width: max-content; max-width: 250px; padding: 9px 13px 10px; background: var(--tinta); color: var(--alto); border-radius: 10px; font-size: 14px; line-height: 1.38; pointer-events: none; }
 .globo::after { content: ""; position: absolute; left: 50%; bottom: -5px; width: 11px; height: 11px; margin-left: -5.5px; background: inherit; transform: rotate(45deg); }
 .globo b { display: block; font-weight: 600; }
-.mandos { grid-row: 2; display: flex; gap: 8px; padding: 10px 20px 14px; }
+.mandos { flex: none; display: flex; gap: 8px; padding: 10px 20px 14px; }
 .mandos button { min-height: 40px; padding: 0 14px; background: var(--alto); border: 1px solid var(--raya); border-radius: 8px; font-size: 14px; font-weight: 500; }
 .mandos button:hover { border-color: var(--tinta); }
 

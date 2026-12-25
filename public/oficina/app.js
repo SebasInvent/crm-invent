@@ -106,7 +106,7 @@ async function abrir() {
   try { const r = await fetch('/api/oficina/estado'); if (!r.ok) { const falla = await r.json().catch(() => ({})); $('#cargando').textContent = falla.error || 'No se pudo leer el estado de la oficina. Vuelve a cargar la página.'; return; } d = await r.json(); } catch { $('#cargando').textContent = 'No se pudo leer el estado de la oficina. Vuelve a cargar la página.'; return; }
   recorrido(); pinta();
   try {
-    const { montar } = await import('./escena.js?v=b6ce3d02e0');
+    const { montar } = await import('./escena.js?v=842084a624');
     escena = await montar($('#lienzo'), d, { alElegir: (u) => abre(u.tipo, u.id), alPasar: senala, quieto: matchMedia('(prefers-reduced-motion: reduce)').matches });
     $('#rotulos').replaceChildren(...d.salas.map((s) => el('button', { type: 'button', class: 'rotulo', 'data-id': s.id, 'aria-pressed': 'false', onclick: () => abre('sala', s.id) }, s.nombre)));
     escena.alDibujar(coloca); window.oficina = escena; pinta(); $('#cargando').remove();
