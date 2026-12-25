@@ -28,12 +28,14 @@ import {
   Target,
   CalendarCheck,
   X,
+  Building2,
 } from 'lucide-react'
 
 const navigation = [
   { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
   { name: 'Conversaciones', href: '/dashboard/conversaciones', icon: MessageCircle },
   { name: 'Contactos 360°', href: '/dashboard/contacts', icon: Contact2 },
+  { name: 'Oficina', href: '/dashboard/oficina', icon: Building2 },
   { name: 'Leads', href: '/dashboard/leads', icon: Target },
   { name: 'Pipeline', href: '/dashboard/pipeline', icon: BarChart3 },
   { name: 'Inbox', href: '/dashboard/inbox', icon: Inbox },
