@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#f4f1ea">
+<title>Invent Oficina · Área comercial</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2316171a'/%3E%3Cpath d='M9 23V9h14v14' fill='none' stroke='%2300d4ff' stroke-width='3'/%3E%3C/svg%3E">
+<link rel="preload" href="./fuentes/schibsted-grotesk.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="./estilo.css?v=6928823e9a">
+<script type="importmap">{"imports":{"three":"./three/three.module.js?v=6928823e9a","three/addons/":"./three/examples/jsm/"}}</script>
+</head>
+<body>
+<a class="saltar" href="#ficha">Ir a la información</a>
+<header class="cabeza">
+  <img src="./logo.svg" alt="Invent" width="89" height="15">
+  <h1>Oficina comercial</h1>
+</header>
+<main class="taller">
+  <section class="maqueta" aria-label="Maqueta de la oficina">
+    <canvas id="lienzo" aria-hidden="true"></canvas>
+    <div id="rotulos" class="rotulos"></div>
+    <div id="globo" class="globo" hidden></div>
+    <p id="cargando" class="cargando">Abriendo la oficina…</p>
+    <div class="mandos">
+      <button type="button" id="general">Ver toda la oficina</button>
+      <button type="button" id="plano" aria-pressed="false">Sin 3D</button>
+    </div>
+  </section>
+  <aside id="ficha" class="ficha" tabindex="-1" aria-live="polite"></aside>
+</main>
+<nav id="recorrido" class="recorrido" aria-label="Recorrido de la venta"></nav>
+<script type="module" src="./app.js?v=6928823e9a"></script>
+</body>
+</html>

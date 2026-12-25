@@ -27,6 +27,7 @@ import {
   Hash,
   Loader2,
   TrendingUp,
+  Building2,
 } from 'lucide-react'
 
 interface NavItem {
@@ -41,6 +42,7 @@ const NAV_ITEMS: NavItem[] = [
   { label: 'Dashboard', href: '/dashboard', icon: LayoutDashboard, keywords: ['home', 'inicio'] },
   { label: 'Conversaciones', href: '/dashboard/conversaciones', icon: MessageCircle, keywords: ['chat', 'messages', 'whatsapp'] },
   { label: 'Contactos 360°', href: '/dashboard/contacts', icon: Contact2, keywords: ['gente', 'people'] },
+  { label: 'Oficina', href: '/dashboard/oficina', icon: Building2, keywords: ['3d', 'comercial', 'correos'] },
   { label: 'Leads', href: '/dashboard/leads', icon: Target, keywords: ['prospectos', 'jung'] },
   { label: 'Pipeline', href: '/dashboard/pipeline', icon: BarChart3, keywords: ['kanban', 'deals', 'oportunidades'] },
   { label: 'Inbox', href: '/dashboard/inbox', icon: Inbox, keywords: ['email', 'unified'] },
