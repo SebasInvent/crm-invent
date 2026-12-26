@@ -37,7 +37,7 @@ const VISTAS = {
   ],
   equipo: () => [
     el('h2', {}, `Un equipo de ${d.equipo.length}, con una persona real`),
-    el('p', { class: 'sub' }, 'Sebastián es la persona. Los demás son agentes de IA con un oficio, una forma de ser y un límite. La lámpara del escritorio se enciende solo si tienen trabajo.'),
+    el('p', { class: 'sub' }, 'Sebastián es la persona. Los demás son agentes de IA con un oficio, una forma de ser y un límite. Su puesto se ilumina de azul solo si tienen trabajo.'),
     ...d.salas.flatMap((s) => [el('h3', {}, s.nombre), lista(d.equipo.filter((p) => p.sala === s.id).map(filaPersona))]),
   ],
 };
@@ -85,7 +85,7 @@ let sobre = null;
 function senala(u) { // un solo globo: el de quien tocas o, si no, el de quien elegiste
   sobre = u || (actual?.tipo === 'persona' || actual?.tipo === 'lead' ? { tipo: actual.tipo, id: actual.id } : null);
   const l = sobre?.tipo === 'lead' && d.leads.find((x) => x.id === sobre.id), p = sobre?.tipo === 'persona' && persona(sobre.id);
-  globo.hidden = !(l || p); if (p) globo.replaceChildren(el('b', {}, `${p.nombre}, ${p.cargo[0].toLowerCase()}${p.cargo.slice(1)}`), d.tareas[p.id].texto); else if (l) globo.replaceChildren(el('b', {}, l.empresa), `${puntos(l) ? `${puntos(l)} puntos` : 'Sin puntaje'} · ${l.pais}`);
+  globo.hidden = !(l || p) || (!u && innerWidth <= 860); /* en celular la ficha ya lo dice y el globo taparía la cara */ if (p) globo.replaceChildren(el('b', {}, `${p.nombre}, ${p.cargo[0].toLowerCase()}${p.cargo.slice(1)}`), d.tareas[p.id].texto); else if (l) globo.replaceChildren(el('b', {}, l.empresa), `${puntos(l) ? `${puntos(l)} puntos` : 'Sin puntaje'} · ${l.pais}`);
   coloca();
 }
 function coloca() {
@@ -106,8 +106,8 @@ async function abrir() {
   try { const r = await fetch('/api/oficina/estado'); if (!r.ok) { const falla = await r.json().catch(() => ({})); $('#cargando').textContent = falla.error || 'No se pudo leer el estado de la oficina. Vuelve a cargar la página.'; return; } d = await r.json(); } catch { $('#cargando').textContent = 'No se pudo leer el estado de la oficina. Vuelve a cargar la página.'; return; }
   recorrido(); pinta();
   try {
-    const { montar } = await import('./escena.js?v=6928823e9a');
-    escena = montar($('#lienzo'), d, { alElegir: (u) => abre(u.tipo, u.id), alPasar: senala, quieto: matchMedia('(prefers-reduced-motion: reduce)').matches });
+    const { montar } = await import('./escena.js?v=842084a624');
+    escena = await montar($('#lienzo'), d, { alElegir: (u) => abre(u.tipo, u.id), alPasar: senala, quieto: matchMedia('(prefers-reduced-motion: reduce)').matches });
     $('#rotulos').replaceChildren(...d.salas.map((s) => el('button', { type: 'button', class: 'rotulo', 'data-id': s.id, 'aria-pressed': 'false', onclick: () => abre('sala', s.id) }, s.nombre)));
     escena.alDibujar(coloca); window.oficina = escena; pinta(); $('#cargando').remove();
   } catch (e) { console.error(e); plano(true); $('#plano').hidden = true; $('#cargando').textContent = 'Este equipo no pudo abrir el 3D. Toda la información está abajo.'; }
