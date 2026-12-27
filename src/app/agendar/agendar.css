@@ -1,0 +1,51 @@
+/* Reunión con Invent. Papel y tinta de la oficina; el gesto es la frase que se completa sola al escoger la hora. */
+.agendar { --papel: #f4f1ea; --tinta: #16171a; --gris: #5f5c55; --raya: #d8d2c4; --cian: #006e86; min-height: 100dvh; background: var(--papel); color: var(--tinta); font-family: var(--interfaz), 'Helvetica Neue', sans-serif; font-size: 1rem; line-height: 1.5; }
+.agendar .hoja { max-width: 72rem; margin: 0 auto; padding: 2rem 1.25rem 4rem; display: grid; gap: 2.5rem; }
+.agendar .logo { height: 1.75rem; width: auto; margin-bottom: 2.5rem; }
+.agendar h1 { font-family: var(--voz), Georgia, serif; font-weight: 400; font-size: clamp(2.1rem, 1.5rem + 2.6vw, 3.4rem); line-height: 1.12; letter-spacing: -.02em; text-wrap: balance; outline: none; }
+.agendar .hueco { color: var(--gris); border-bottom: 2px dashed var(--raya); font-style: italic; }
+.agendar .puesto { border-bottom: 3px solid #00d4ff; }
+.agendar .quien { margin-top: 1.5rem; max-width: 34rem; font-weight: 500; }
+.agendar .trae, .agendar .zona, .agendar .nota { color: var(--gris); max-width: 34rem; }
+.agendar .trae { margin-top: .5rem; }
+.agendar .zona { font-size: .875rem; }
+.agendar nav { display: flex; align-items: center; gap: .5rem; padding-bottom: .75rem; border-bottom: 1px solid var(--tinta); }
+.agendar nav .zona { flex: 1; }
+.agendar .flecha { width: 2.75rem; height: 2.75rem; border: 1px solid var(--raya); border-radius: 4px; font-size: 1.1rem; }
+.agendar .flecha:disabled { opacity: .35; }
+.agendar li { display: grid; gap: .75rem; padding: 1.1rem 0; border-bottom: 1px solid var(--raya); }
+.agendar h2 { font-weight: 600; }
+.agendar h2::first-letter { text-transform: uppercase; }
+.agendar h2 small { font-size: .875rem; font-weight: 400; color: var(--gris); }
+.agendar .horas { display: grid; grid-template-columns: repeat(auto-fill, minmax(6.25rem, 1fr)); gap: .5rem; }
+.agendar .horas button { min-height: 2.75rem; border: 1px solid var(--raya); border-radius: 4px; background: #fffdf8; transition: background .15s, border-color .15s; }
+.agendar .horas button:hover { border-color: var(--tinta); }
+.agendar form { display: grid; gap: 1.1rem; }
+.agendar label { display: grid; gap: .35rem; font-weight: 500; }
+.agendar label i { font-weight: 400; color: var(--gris); font-style: normal; font-size: .875rem; }
+.agendar input, .agendar textarea { width: 100%; min-height: 2.9rem; padding: .6rem .75rem; border: 1px solid #8d877a; border-radius: 4px; background: #fffdf8; color: var(--tinta); font: inherit; font-weight: 400; color-scheme: light; }
+.agendar .trampa { position: absolute; left: -9999px; width: 1px; min-height: 0; height: 1px; }
+.agendar .boton { display: inline-flex; align-items: center; justify-content: center; min-height: 2.9rem; padding: 0 1.25rem; border: 1px solid var(--tinta); border-radius: 4px; background: var(--tinta); color: var(--papel); font-weight: 600; text-decoration: none; justify-self: start; }
+.agendar .boton:hover { background: #33353a; }
+.agendar .boton:disabled { opacity: .55; }
+.agendar .suave { background: transparent; color: var(--tinta); }
+.agendar .suave:hover { background: #e9e4d8; }
+.agendar .rojo { background: #9f2f2d; border-color: #9f2f2d; color: #fff; }
+.agendar .cierre { display: grid; gap: .75rem; margin-top: 1.75rem; }
+.agendar .cierre a:not(.boton) { color: var(--cian); text-decoration: underline; text-underline-offset: 3px; font-weight: 600; }
+.agendar .acciones, .agendar .seguro { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
+.agendar .acciones { margin-top: .75rem; }
+.agendar header > .boton { margin-top: 1.75rem; }
+.agendar .error { padding: .8rem 1rem; border-left: 3px solid #9f2f2d; background: #fbe9e6; color: #7a201e; max-width: 34rem; }
+.agendar :focus-visible { outline: 3px solid var(--cian); outline-offset: 2px; }
+.agendar h1:focus-visible { outline: none; }
+@media (min-width: 56rem) {
+  .agendar .hoja { grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); column-gap: 5rem; padding: 3.5rem 2.5rem 5rem; }
+  .agendar .sola { grid-template-columns: minmax(0, 46rem); }
+  .agendar header { position: sticky; top: 3.5rem; align-self: start; }
+  .agendar li { grid-template-columns: 9rem 1fr; }
+  .agendar h2 small { display: block; }
+  .agendar .error { grid-column: 2; }
+  .agendar .sola .error { grid-column: 1; }
+}
+@media (prefers-reduced-motion: reduce) { .agendar * { transition: none !important; } }
