@@ -17,7 +17,7 @@ export function Agendar({ idioma, enlace, cita }: { idioma: Idioma; enlace: stri
   const [ocupado, setOcupado] = useState(false)
   const [confirma, setConfirma] = useState(false)
   const formulario = useRef<HTMLFormElement>(null), frase = useRef<HTMLHeadingElement>(null)
-  const falla = (e?: string, estado?: number) => setError(t.errores[estado === 429 && e !== 'limite' ? 'muchas' : e ?? 'agenda'] ?? t.errores.agenda)
+  const falla = (e?: string, estado?: number) => setError(t.errores[estado === 429 && e !== 'limite' && e !== 'llena' ? 'muchas' : e ?? 'agenda'] ?? t.errores.agenda)
 
   async function buscar() {
     try {

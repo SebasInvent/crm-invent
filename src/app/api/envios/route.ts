@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { completar } from '@/lib/envios/agenda'
 import { FALTA_REGISTRO, frenos, local, siguiente, tope } from '@/lib/envios/reglas'
-import { abrirZoho, ajustar, atender, bd, cambiarMensajes, exigirInvent, panel } from '@/lib/envios/servidor'
+import { abrirZoho, ajustar, apartarRespuesta, atender, bd, cambiarMensajes, exigirInvent, panel, soltarRespuesta } from '@/lib/envios/servidor'
 import { credenciales, Dudoso } from '@/lib/envios/zoho'
 
 export const dynamic = 'force-dynamic'
@@ -14,7 +14,7 @@ async function vista(org: string) {
   const p = await panel(org), ahora = new Date(), hoy = local('America/Bogota', ahora).fecha, a = p.ajustes, d = siguiente(p.mensajes, ahora, p.bajas)
   return {
     hoy, encendido: a?.encendido ?? false, motivo: a?.motivo ?? null, zoho: { listo: Boolean(a?.zoho_refresh), correo: a?.zoho_correo ?? null, datos: Boolean(credenciales()) },
-    ultimoTurno: a?.ultimo_turno ?? null, error: a?.ultimo_error ?? null, agenda: completar(a?.agenda), tope: tope(p.mensajes, hoy), espera: d.mensaje ? null : d.motivo, sigue: d.mensaje?.id ?? null,
+    ultimoTurno: a?.ultimo_turno ?? null, atrasado: Boolean(a?.zoho_refresh) && ahora.getTime() - Date.parse(a?.ultimo_turno ?? '2000-01-01') > 25 * 6e4, sinAviso: p.sin_aviso ?? [], error: a?.ultimo_error ?? null, agenda: completar(a?.agenda), tope: tope(p.mensajes, hoy), espera: d.mensaje ? null : d.motivo, sigue: d.mensaje?.id ?? null,
     hoySalieron: p.mensajes.filter((m) => m.enviado_en && local('America/Bogota', new Date(m.enviado_en)).fecha === hoy).length,
     mensajes: p.mensajes.map((m) => {
       const f = m.estado === 'pendiente' ? frenos(m, p.mensajes, hoy, p.bajas) : []
@@ -75,7 +75,9 @@ export async function POST(request: Request) {
       if (r.contestado) return responder({ error: 'Ya contestaste este correo.' }, 409)
       if (d.bajas.includes(r.de)) return responder({ error: 'Esa persona pidió no recibir más correos.' }, 409)
       const z = await abrirZoho(d.ajustes)
+      if (!(await apartarRespuesta(org, r.id, a.texto))) return responder({ error: 'Ya contestaste este correo.' }, 409)
       try { await z.responder(d.ajustes!.zoho_correo!, r.de, r.zoho_id, /^re:/i.test(r.asunto ?? '') ? r.asunto! : `Re: ${r.asunto ?? ''}`, a.texto) } catch (e) {
+        await soltarRespuesta(org, r.id)
         return responder({ error: e instanceof Dudoso ? 'Zoho no confirmó. Mira en Enviados antes de volver a intentar.' : 'Zoho no aceptó la respuesta.' }, 502)
       }
       await atender(org, r.id, a.texto)

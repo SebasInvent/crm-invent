@@ -39,12 +39,32 @@ export async function ajustar(o: string, cambios: Record<string, unknown>) {
   const { error } = await tabla('envios_ajustes').upsert({ org_id: o, ...cambios }, { onConflict: 'org_id' })
   if (error) throw new Error(error.message)
 }
+export async function agendaGuardada(o: string): Promise<unknown> {
+  const { data, error } = await tabla('envios_ajustes').select('agenda').eq('org_id', o)
+  if (error) throw new Error(error.message)
+  return data?.[0]?.agenda
+}
+export async function marcarAvisada(cita: string) {
+  const { error } = await tabla('citas').update({ avisada: true }).eq('id', cita)
+  if (error) throw new Error(error.message)
+}
 export async function cambiarMensajes(o: string, ids: string[], cambios: Record<string, unknown>) {
   const { error } = await tabla('envios_mensajes').update({ ...cambios, updated_at: new Date().toISOString() }).eq('org_id', o).eq('estado', 'pendiente').in('id', ids)
   if (error) throw new Error(error.message)
 }
 export async function atender(o: string, id: string, contestado: string | null) {
   const { error } = await tabla('envios_respuestas').update({ atendida_en: new Date().toISOString(), ...(contestado ? { contestado } : {}) }).eq('org_id', o).eq('id', id)
+  if (error) throw new Error(error.message)
+}
+
+/** Aparta la respuesta antes de enviarla: con dos pestañas abiertas solo una la contesta. */
+export async function apartarRespuesta(o: string, id: string, texto: string): Promise<boolean> {
+  const { data, error } = await tabla('envios_respuestas').update({ contestado: texto }).eq('org_id', o).eq('id', id).is('contestado', null).select('id')
+  if (error) throw new Error(error.message)
+  return data.length === 1
+}
+export async function soltarRespuesta(o: string, id: string) {
+  const { error } = await tabla('envios_respuestas').update({ contestado: null }).eq('org_id', o).eq('id', id)
   if (error) throw new Error(error.message)
 }
 

@@ -1,6 +1,6 @@
 -- 027_envios_y_agenda.sql — Envío de correos aprobados, lectura de respuestas y agenda para clientes.
 --
--- Solo CREA tablas y funciones nuevas; no cambia ni borra nada existente. Idempotente.
+-- Crea tablas y funciones nuevas y cierra la política de `meetings` (abajo). No borra datos. Idempotente.
 -- Todo queda cerrado a los usuarios (RLS sin políticas): solo entra el servidor con service_role.
 -- El envío nace APAGADO. El reloj que lo mueve va aparte, en 028.
 
@@ -100,6 +100,8 @@ CREATE TABLE IF NOT EXISTS citas (
   zona        text,
   idioma      text NOT NULL DEFAULT 'es',
   cancelada_en timestamptz,
+  origen      text,             -- huella de quien reservó, para frenar abusos; no es la dirección
+  avisada     boolean NOT NULL DEFAULT false,
   created_at  timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS citas_inicio_idx ON citas(org_id, inicio);
@@ -110,6 +112,13 @@ ALTER TABLE envios_bajas      ENABLE ROW LEVEL SECURITY;
 ALTER TABLE envios_respuestas ENABLE ROW LEVEL SECURITY;
 ALTER TABLE envios_turnos     ENABLE ROW LEVEL SECURITY;
 ALTER TABLE citas             ENABLE ROW LEVEL SECURITY;
+
+-- El calendario empieza a guardar datos de clientes. La política de 015 dejaba leer y cambiar todo a cualquier
+-- sesión; ahora cada quien ve solo lo de su espacio. Control no lo nota: siempre entra con service_role.
+DROP POLICY IF EXISTS meetings_authenticated_all ON meetings;
+DROP POLICY IF EXISTS meetings_por_espacio ON meetings;
+CREATE POLICY meetings_por_espacio ON meetings FOR ALL TO authenticated
+  USING (org_id IN (SELECT user_org_ids())) WITH CHECK (org_id IN (SELECT user_org_ids()));
 
 -- ─── Envíos ────────────────────────────────────────────────────────────
 
@@ -127,9 +136,9 @@ BEGIN
     ON CONFLICT (org_id,id) DO UPDATE SET
       empresa=excluded.empresa, correo=excluded.correo, copia=excluded.copia, pais=excluded.pais, asunto=excluded.asunto, cuerpo=excluded.cuerpo,
       texto=excluded.texto, con_direccion=excluded.con_direccion, huella=excluded.huella, orden=excluded.orden, no_antes=excluded.no_antes,
-      a_mano=excluded.a_mano, estado=excluded.estado, updated_at=now(),
-      registro_fecha=CASE WHEN excluded.registro_fecha > coalesce(e.registro_fecha,'2000-01-01') THEN excluded.registro_fecha ELSE e.registro_fecha END,
-      registro=CASE WHEN excluded.registro_fecha > coalesce(e.registro_fecha,'2000-01-01') THEN excluded.registro ELSE e.registro END,
+      a_mano=excluded.a_mano, pausa=coalesce(excluded.pausa, e.pausa), estado=excluded.estado, updated_at=now(),
+      registro_fecha=CASE WHEN excluded.registro_fecha > coalesce(e.registro_fecha,'2000-01-01') OR (excluded.registro = 'excluido' AND excluded.registro_fecha = e.registro_fecha) THEN excluded.registro_fecha ELSE e.registro_fecha END,
+      registro=CASE WHEN excluded.registro_fecha > coalesce(e.registro_fecha,'2000-01-01') OR (excluded.registro = 'excluido' AND excluded.registro_fecha = e.registro_fecha) THEN excluded.registro ELSE e.registro END,
       -- Si lo enviaste a mano, cuenta para el tope de ese día.
       enviado_en=CASE WHEN excluded.estado <> 'pendiente' THEN now() END, detalle=CASE WHEN excluded.estado <> 'pendiente' THEN 'Enviado a mano' END
     WHERE e.estado = 'pendiente';
@@ -145,7 +154,9 @@ LANGUAGE sql STABLE SET search_path = public AS $$
     'ajustes', (SELECT to_jsonb(a) FROM envios_ajustes a WHERE a.org_id = p_org),
     'mensajes', coalesce((SELECT jsonb_agg(to_jsonb(m) ORDER BY m.orden NULLS LAST, m.id) FROM envios_mensajes m WHERE m.org_id = p_org), '[]'),
     'bajas', coalesce((SELECT jsonb_agg(b.correo) FROM envios_bajas b WHERE b.org_id = p_org), '[]'),
-    'respuestas', coalesce((SELECT jsonb_agg(to_jsonb(r) ORDER BY r.recibido_en DESC) FROM envios_respuestas r WHERE r.org_id = p_org), '[]'));
+    'respuestas', coalesce((SELECT jsonb_agg(to_jsonb(r) ORDER BY r.recibido_en DESC) FROM envios_respuestas r WHERE r.org_id = p_org), '[]'),
+    'sin_aviso', coalesce((SELECT jsonb_agg(jsonb_build_object('clave', c.clave, 'nombre', c.nombre, 'correo', c.correo, 'inicio', c.inicio, 'cancelada', c.cancelada_en IS NOT NULL) ORDER BY c.inicio)
+      FROM citas c WHERE c.org_id = p_org AND NOT c.avisada AND c.inicio > now()), '[]'));
 $$;
 
 -- Aprueba solo si el texto sigue siendo el que se vio en pantalla.
@@ -239,13 +250,16 @@ BEGIN
   PERFORM pg_advisory_xact_lock(hashtext('agenda'), hashtext(p_org::text));
   IF EXISTS (SELECT 1 FROM agenda_ocupado(p_org, v_ini - g, v_fin + g) o WHERE o.inicio < v_fin + g AND o.fin > v_ini - g) THEN RETURN jsonb_build_object('error','ocupada'); END IF;
   IF (SELECT count(*) FROM citas c JOIN meetings m ON m.id = c.meeting_id WHERE c.org_id = p_org AND c.correo = lower(p_c->>'correo') AND m.status = 'scheduled' AND c.inicio > now()) >= 2
-     OR (SELECT count(*) FROM citas WHERE org_id = p_org AND created_at > now() - interval '1 day') >= 20 THEN RETURN jsonb_build_object('error','limite'); END IF;
+     OR (SELECT count(*) FROM citas WHERE org_id = p_org AND correo = lower(p_c->>'correo') AND created_at > now() - interval '1 day') >= 3 THEN RETURN jsonb_build_object('error','limite'); END IF;
+  -- Las canceladas también cuentan: reservar y cancelar en bucle no sirve para llenarle el correo a nadie.
+  IF nullif(p_c->>'origen','') IS NOT NULL AND (SELECT count(*) FROM citas WHERE org_id = p_org AND origen = p_c->>'origen' AND created_at > now() - interval '1 day') >= 4 THEN RETURN jsonb_build_object('error','muchas'); END IF;
+  IF (SELECT count(*) FROM citas WHERE org_id = p_org AND created_at > now() - interval '1 day') >= 40 THEN RETURN jsonb_build_object('error','llena'); END IF;
   SELECT * INTO v_msj FROM envios_mensajes WHERE org_id = p_org AND enlace = p_c->>'enlace';
   INSERT INTO meetings(org_id, title, description, scheduled_at, meeting_link, status)
   VALUES (p_org, 'Reunión con ' || (p_c->>'nombre') || coalesce(' · ' || nullif(p_c->>'empresa',''), ''),
     concat_ws(E'\n', p_c->>'correo', nullif(p_c->>'tema','')), v_ini, nullif(p_c->>'sala',''), 'scheduled') RETURNING id INTO v_m;
-  INSERT INTO citas(org_id, meeting_id, mensaje_id, inicio, fin, nombre, correo, empresa, tema, zona, idioma)
-  VALUES (p_org, v_m, v_msj.id, v_ini, v_fin, p_c->>'nombre', lower(p_c->>'correo'), nullif(p_c->>'empresa',''), nullif(p_c->>'tema',''), p_c->>'zona', p_c->>'idioma') RETURNING * INTO v_c;
+  INSERT INTO citas(org_id, meeting_id, mensaje_id, inicio, fin, nombre, correo, empresa, tema, zona, idioma, origen)
+  VALUES (p_org, v_m, v_msj.id, v_ini, v_fin, p_c->>'nombre', lower(p_c->>'correo'), nullif(p_c->>'empresa',''), nullif(p_c->>'tema',''), p_c->>'zona', p_c->>'idioma', nullif(p_c->>'origen','')) RETURNING * INTO v_c;
   RETURN jsonb_build_object('clave', v_c.clave, 'inicio', v_c.inicio, 'fin', v_c.fin);
 END $$;
 
@@ -260,7 +274,7 @@ CREATE OR REPLACE FUNCTION agenda_cancelar(p_clave text) RETURNS boolean
 LANGUAGE plpgsql SET search_path = public AS $$
 DECLARE v_m uuid;
 BEGIN
-  UPDATE citas SET cancelada_en = now() WHERE clave = p_clave AND cancelada_en IS NULL AND inicio > now() RETURNING meeting_id INTO v_m;
+  UPDATE citas SET cancelada_en = now(), avisada = false WHERE clave = p_clave AND cancelada_en IS NULL AND inicio > now() RETURNING meeting_id INTO v_m;
   IF NOT FOUND THEN RETURN false; END IF;
   UPDATE meetings SET status = 'cancelled' WHERE id = v_m AND status = 'scheduled';
   RETURN true;

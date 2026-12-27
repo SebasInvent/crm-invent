@@ -9,6 +9,7 @@ import type { Entrante, Zoho } from './zoho'
 export interface Panel {
   ajustes: { encendido: boolean; motivo: string | null; ultimo_turno: string | null; ultima_lectura: string | null; ultimo_error: string | null; zoho_correo: string | null; zoho_cuenta: string | null; zoho_refresh: string | null; zoho_estado: string | null; zoho_estado_en: string | null; agenda: Record<string, unknown> } | null
   mensajes: Mensaje[]; bajas: string[]
+  sin_aviso?: Array<{ clave: string; nombre: string; correo: string; inicio: string; cancelada: boolean }>
   respuestas: Array<{ id: string; mensaje_id: string; zoho_id: string; de: string; asunto: string | null; texto: string | null; tipo: Tipo; recibido_en: string; atendida_en: string | null; contestado: string | null }>
 }
 export interface Piezas {

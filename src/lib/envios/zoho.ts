@@ -66,7 +66,17 @@ export function zoho(token: string, cuenta: string, pedir: Pedir = fetch) {
     return ((await r.json()) as { data: unknown }).data
   }
   const carpetas = async (): Promise<Array<{ folderId: string; folderName: string; folderType: string }>> => (await leer(`/${cuenta}/folders`)) ?? []
-  const lista = async (carpeta: string, limite: number): Promise<any[]> => (await leer(`/${cuenta}/messages/view?folderId=${carpeta}&limit=${limite}&sortBy=date&sortorder=false&includeto=true`)) ?? []
+  const lista = async (carpeta: string, limite: number, inicio = 1): Promise<any[]> => (await leer(`/${cuenta}/messages/view?folderId=${carpeta}&start=${inicio}&limit=${limite}&sortBy=date&sortorder=false&includeto=true`)) ?? []
+
+  /** Página por página hasta llegar a lo ya leído: tras una caída larga no se pierde ninguna respuesta. */
+  async function desdeAhora(carpeta: string, desde: Date): Promise<any[]> {
+    const todo: any[] = []
+    for (let i = 0; i < 10; i++) {
+      const hoja = await lista(carpeta, 100, i * 100 + 1); todo.push(...hoja)
+      if (hoja.length < 100 || new Date(Number(hoja[hoja.length - 1].receivedTime ?? hoja[hoja.length - 1].receivedtime)) <= desde) break
+    }
+    return todo
+  }
 
   async function mandar(ruta: string, cuerpo: Record<string, string>) {
     let r: Response
@@ -94,7 +104,9 @@ export function zoho(token: string, cuenta: string, pedir: Pedir = fetch) {
     },
     async entrantes(desde: Date): Promise<Entrante[]> {
       const cs = (await carpetas()).filter((c) => /^(inbox|spam)$/i.test(c.folderType)), todo: Entrante[] = []
-      for (const c of cs) for (const m of await lista(c.folderId, 100)) {
+      // Sin bandeja no se puede saber si alguien pidió no recibir más: mejor parar que enviar a ciegas.
+      if (!cs.some((c) => /^inbox$/i.test(c.folderType))) throw new Error('No encontré la bandeja de entrada')
+      for (const c of cs) for (const m of await desdeAhora(c.folderId, desde)) {
         const recibido = new Date(Number(m.receivedTime ?? m.receivedtime))
         if (recibido > desde) todo.push({ zohoId: String(m.messageId), carpeta: String(m.folderId ?? c.folderId), de: direccion(m.fromAddress ?? m.sender), asunto: sinEntidades(String(m.subject ?? '')), recibido })
       }

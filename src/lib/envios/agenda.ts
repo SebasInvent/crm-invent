@@ -30,7 +30,7 @@ export function huecos(a: AjustesAgenda, ocupado: Array<{ inicio: string; fin: s
 
 export interface Cita { id: string; inicio: string; fin: string; nombre: string; correo: string; empresa: string | null; tema: string | null; idioma: string; sala: string | null }
 const sello = (iso: string) => new Date(iso).toISOString().replace(/[-:]|\.\d{3}/g, '')
-const escapar = (s: string) => s.replace(/\\/g, '\\\\').replace(/\r?\n/g, '\\n').replace(/([,;])/g, '\\$1')
+const escapar = (s: string) => s.replace(/\\/g, '\\\\').replace(/\r\n?|\n/g, '\\n').replace(/([,;])/g, '\\$1')
 /** Las líneas de un .ics no pasan de 75 bytes; las largas se parten con un espacio delante. */
 function doblar(l: string): string {
   const partes: string[] = []; let x = ''
@@ -40,7 +40,7 @@ function doblar(l: string): string {
 export function invitacion(c: Cita, organiza: string, cancelada = false, ahora = new Date()): string {
   const es = c.idioma !== 'en'
   return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Invent//Agenda//ES', 'CALSCALE:GREGORIAN', `METHOD:${cancelada ? 'CANCEL' : 'REQUEST'}`, 'BEGIN:VEVENT', `UID:${c.id}@inventagency.co`, `SEQUENCE:${cancelada ? 1 : 0}`,
-    `DTSTAMP:${sello(ahora.toISOString())}`, `DTSTART:${sello(c.inicio)}`, `DTEND:${sello(c.fin)}`, `SUMMARY:${escapar(es ? `Invent y ${c.empresa || c.nombre}` : `Invent and ${c.empresa || c.nombre}`)}`,
+    `DTSTAMP:${sello(ahora.toISOString())}`, `DTSTART:${sello(c.inicio)}`, `DTEND:${sello(c.fin)}`, `SUMMARY:${escapar(es ? `Invent y ${c.nombre}` : `Invent and ${c.nombre}`)}`,
     ...(c.sala ? [`LOCATION:${escapar(c.sala)}`] : []), `STATUS:${cancelada ? 'CANCELLED' : 'CONFIRMED'}`, `ORGANIZER;CN=Invent:mailto:${organiza}`, `ATTENDEE;RSVP=TRUE:mailto:${c.correo}`, 'END:VEVENT', 'END:VCALENDAR', ''].map(doblar).join('\r\n')
 }
 

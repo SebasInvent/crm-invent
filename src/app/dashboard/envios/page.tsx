@@ -49,7 +49,7 @@ export default function EnviosPage() {
   if (!v) return <p className="p-8 text-zinc-400">Abriendo los envíos…</p>
 
   const cuenta = (e: Correo['estado']) => v.mensajes.filter((m) => m.estado === e).length, escritos = v.mensajes.filter((m) => !['pendiente', 'enviando', 'revisar', 'fallo'].includes(m.estado)).length, nuevas = v.respuestas.filter((r) => !r.atendida).length
-  const situacion = !v.zoho.listo ? 'Falta conectar Zoho.' : !v.encendido ? v.motivo ?? 'No sale ningún correo hasta que lo enciendas.' : v.error ? `Con problemas: ${v.error}.` : `Hoy salieron ${v.hoySalieron} de ${v.tope}. ${v.espera ? `${v.espera}.` : 'El siguiente sale en unos minutos.'}`
+  const situacion = !v.zoho.listo ? 'Falta conectar Zoho.' : !v.encendido ? v.motivo ?? 'No sale ningún correo hasta que lo enciendas.' : v.atrasado ? (v.ultimoTurno ? 'Con problemas: el reloj dejó de correr y no están saliendo correos ni leyéndose respuestas.' : 'Esperando la primera revisión del buzón, que tarda unos diez minutos.') : v.error ? `Con problemas: ${v.error}.` : `Hoy salieron ${v.hoySalieron} de ${v.tope}. ${v.espera ? `${v.espera}.` : 'El siguiente sale en unos minutos.'}`
   const orden: Record<string, number> = { respondio: 0, revisar: 1, fallo: 1, enviando: 1, pendiente: 2, enviado: 3, rebote: 4, baja: 5 }
   return <div className="mx-auto max-w-5xl space-y-6">
     <header className="flex flex-wrap items-start justify-between gap-4">

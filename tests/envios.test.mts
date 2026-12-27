@@ -107,3 +107,14 @@ test('las tildes codificadas se entienden: un «no m&aacute;s» es una baja', ()
   assert.equal(t, 'No más, gracias'); assert.equal(tipo('Re: Asunto', t), 'baja')
   assert.equal(limpiar('Vale &lt;b&gt;', sinEntidades), 'Vale <b>')
 })
+test('lee todas las páginas hasta lo ya leído y se detiene si no hay bandeja', async () => {
+  const hojas: string[] = [], t0 = Date.parse('2027-01-13T15:00:00Z')
+  const pedir = (carpetas: unknown) => (async (u: string) => {
+    if (u.endsWith('/folders')) return Response.json({ data: carpetas })
+    const inicio = Number(new URL(u).searchParams.get('start')); hojas.push(String(inicio))
+    return Response.json({ data: Array.from({ length: inicio > 200 ? 30 : 100 }, (_, i) => ({ messageId: `${inicio + i}`, fromAddress: 'a@a.co', subject: 'x', receivedTime: String(t0 - (inicio + i) * 6e4) })) })
+  }) as unknown as typeof fetch
+  assert.equal((await zoho('t', '1', pedir([{ folderId: '1', folderName: 'Inbox', folderType: 'Inbox' }])).entrantes(new Date(t0 - 150.5 * 6e4))).length, 150)
+  assert.deepEqual(hojas, ['1', '101'])
+  await assert.rejects(zoho('t', '1', pedir([])).entrantes(new Date(0)), /bandeja/)
+})

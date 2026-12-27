@@ -2,7 +2,7 @@
 
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
-import { fechaCorta, plural, type Correo, type Hacer, type Vista } from './tipos'
+import { fechaCorta, fechaHora, plural, type Correo, type Hacer, type Vista } from './tipos'
 
 const caja = 'rounded-lg border border-zinc-800 bg-zinc-950 p-4 md:p-6'
 const boton = 'bg-white text-black hover:bg-zinc-200', suave = 'border border-zinc-700 bg-transparent text-zinc-200 hover:bg-zinc-900'
@@ -61,10 +61,12 @@ export function Pendientes({ v, hacer, irRespuestas }: { v: Vista; hacer: Hacer;
   const manana = new Date(Date.parse(`${v.hoy}T00:00Z`) + 864e5).toISOString().slice(0, 10)
   const listos = cola.filter((m) => m.pais === 'Colombia' && m.aprobado && !m.pausa && !m.consultar).length
   const consultar = cola.filter((m) => m.consultar && m.aprobado && !m.pausa && (!m.noAntes || m.noAntes <= manana) && m.frenos.every((f) => /CRC|No sale antes/.test(f))).slice(0, Math.max(0, 2 * v.tope - v.hoySalieron - listos))
-  const nuevas = v.respuestas.filter((r) => !r.atendida), nada = v.zoho.listo && !porAprobar.length && !consultar.length && !dudosos.length && !nuevas.length
+  const nuevas = v.respuestas.filter((r) => !r.atendida), nada = v.zoho.listo && !porAprobar.length && !consultar.length && !dudosos.length && !nuevas.length && !v.sinAviso.length
   return <div className="space-y-4">
     {dudosos.map((c) => <Tarea key={c.id} titulo={`¿Salió el correo de ${c.empresa}?`} explica={`${c.detalle ?? 'Zoho no confirmó.'} Mira en Enviados de Zoho si está el correo a ${c.correo}. ${c.estado === 'revisar' ? 'Mientras no contestes, no sale ninguno más.' : ''}`}>
       <div className="flex flex-wrap gap-2"><Button className={boton} onClick={() => hacer({ que: 'resolver', id: c.id, salio: true }, 'Marcado como enviado')}>Sí salió</Button><Button className={suave} onClick={() => hacer({ que: 'resolver', id: c.id, salio: false }, 'Vuelve a la fila')}>No salió, volver a la fila</Button></div></Tarea>)}
+    {v.sinAviso.length > 0 && <Tarea titulo={`Avisar ${plural(v.sinAviso.length, 'reunión', 'reuniones')} a mano`} explica="La confirmación por correo no salió. Escríbele tú a cada persona.">
+      <ul className="space-y-2 text-sm text-zinc-200">{v.sinAviso.map((c) => <li key={c.clave}>{c.nombre} (<span className="break-all">{c.correo}</span>): {c.cancelada ? 'canceló la del' : 'reservó para el'} {fechaHora(c.inicio)}</li>)}</ul></Tarea>}
     {nuevas.length > 0 && <Tarea titulo={`Contestar ${plural(nuevas.length, 'respuesta', 'respuestas')}`} explica={`Te escribieron: ${nuevas.slice(0, 3).map((r) => v.mensajes.find((m) => m.id === r.mensaje)?.empresa).join(', ')}.`}><Button className={boton} onClick={irRespuestas}>Leer y contestar</Button></Tarea>}
     {!v.zoho.listo && <Tarea titulo="Conectar tu correo de Zoho" explica="Das el permiso en la página de Zoho. Control puede leer y enviar correos, pero no borrar ni cambiar ajustes. Lo quitas cuando quieras desde Zoho.">
       {v.zoho.datos ? <Button asChild className={boton}><a href="/api/envios/zoho">Conectar Zoho</a></Button> : <p className="text-sm text-amber-300">Falta poner en Vercel los dos datos de la aplicación de Zoho.</p>}</Tarea>}
