@@ -16,7 +16,7 @@ const imagen = async (url) => {
 };
 
 export async function taller() {
-  const [bytes, luz] = await Promise.all([abre('./taller.bin?v=842084a624'), imagen(innerWidth > 860 ? './luz.webp?v=842084a624' : './luz-liviana.webp?v=842084a624')]);
+  const [bytes, luz] = await Promise.all([abre('./taller.bin?v=2917b57af5'), imagen(innerWidth > 860 ? './luz.webp?v=2917b57af5' : './luz-liviana.webp?v=2917b57af5')]);
   const largo = new DataView(bytes).getUint32(0, true), { rango, partes } = JSON.parse(new TextDecoder().decode(new Uint8Array(bytes, 4, largo))), base = 4 + largo;
   const tinte = new THREE.Color(rango, rango, rango);
   const conMapa = new THREE.MeshBasicMaterial({ map: luz, color: tinte });

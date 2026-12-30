@@ -1,9 +1,17 @@
 // La interfaz: rótulos, ficha y recorrido. Todo sale de /api/oficina/estado.
+import { tablero, faltantes, ESTADO } from './tablero.js?v=2917b57af5';
+import { pipeline, turnos, camino } from './pipeline.js?v=2917b57af5';
+import { calendario, delDia, TIPOS } from './calendario.js?v=2917b57af5';
+import { medidor } from './medidor.js?v=2917b57af5';
 const $ = (s) => document.querySelector(s);
 const ficha = $('#ficha'), globo = $('#globo');
 const el = (t, p = {}, ...h) => { const e = document.createElement(t); for (const [k, v] of Object.entries(p)) if (v != null && v !== false) { if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (k === 'class') e.className = v; else e.setAttribute(k, v === true ? '' : v); } e.append(...h.flat().filter((x) => x != null && x !== false)); return e; };
 const fecha = (f) => new Intl.DateTimeFormat('es-CO', { day: 'numeric', month: 'long' }).format(new Date(`${f}T12:00:00`));
 let d, escena = null, pestana = 'hoy', actual = null;
+const cal = { mes: null, dia: null, tipos: new Set(Object.keys(TIPOS)) }, pipe = { busca: '', abiertas: new Set() }, cuenta = { responden: 3.5, compran: 10 };
+const guarda = (k, v) => { try { if (v === undefined) return sessionStorage.getItem(k); sessionStorage.setItem(k, v); } catch { return null; } };
+let modo = guarda('modo') || 'pipeline';
+pipe.fase = guarda('fase') || 'venta';
 
 const persona = (id) => d.equipo.find((p) => p.id === id), etapa = (id) => d.etapas.find((e) => e.id === id);
 const abre = (tipo, id) => { location.hash = tipo ? `${tipo}/${id}` : ''; if (!tipo) pinta(); };
@@ -19,7 +27,7 @@ const VISTAS = {
   hoy: () => [
     el('h2', {}, `${d.porEtapa.aprobado} ${d.porEtapa.aprobado === 1 ? 'correo aprobado' : 'correos aprobados'} y ${d.contactados ? `${d.contactados} ${d.contactados === 1 ? 'enviado' : 'enviados'}` : 'ninguno enviado'}`),
     el('p', { class: 'sub' }, d.atasco ? `Hay ${d.leads.length} empresas en el recorrido. Lo que más se acumula está en «${etapa(d.atasco).nombre}»: ${d.porEtapa[d.atasco]}.` : 'Todavía no hay leads en la lista.'),
-    el('h3', {}, 'Para que salga el primer mensaje'),
+    el('h3', {}, 'Para que salgan los próximos mensajes'),
     lista([
       boton('persona', 'sebastian', el('b', {}, 'Aprobar los mensajes'), el('em', {}, String(d.porEtapa.mensaje)), el('span', {}, 'Le toca a Sebastián')),
       boton('persona', 'olga', el('b', {}, 'Quitar los frenos'), el('em', {}, String(d.frenados)), el('span', {}, 'Los revisa Olga')),
@@ -61,27 +69,62 @@ const DETALLE = {
       ...(s.etapas.length ? [el('h3', {}, 'Qué sale de esta sala'), el('ul', { class: 'habilidades' }, s.etapas.map((e) => el('li', {}, `${etapa(e).nombre}: ${etapa(e).sale[0].toLowerCase()}${etapa(e).sale.slice(1)}`))), el('h3', {}, 'Empresas en esta sala'), ls.length ? lista(ls.map(filaLead)) : el('p', { class: 'sub' }, 'Ninguna por ahora.')] : [])]; },
   etapa: (id) => { const e = etapa(id); if (!e) return null; const ls = d.leads.filter((l) => l.etapa === id);
     return [volver(), el('h2', {}, e.nombre), el('p', { class: 'sub' }, `Para salir de aquí: ${e.sale[0].toLowerCase()}${e.sale.slice(1)}.`), el('h3', {}, ls.length ? `${ls.length} ${ls.length === 1 ? 'empresa' : 'empresas'}` : 'Ninguna empresa por ahora'), ls.length && lista(ls.map(filaLead))]; },
+  cliente: (id) => { const c = d.recorrido?.clientes.find((x) => x.id === id); if (!c) return null;
+    return [volver(), el('h2', {}, c.empresa), el('p', { class: 'sub' }, [c.pais, d.recorrido.nombres[c.etapa]].filter(Boolean).join(' · ')), ...camino(d, id, { el })]; },
   lead: (id) => { const l = d.leads.find((x) => x.id === id); if (!l) return null;
     return [volver(), el('h2', {}, l.empresa), el('p', { class: 'sub' }, [l.ciudad, puntos(l) ? `${puntos(l)} puntos` : 'Sin puntaje', etapa(l.etapa).nombre].join(' · ')),
       l.revisado && el('p', { class: 'sub' }, `Bruno lo bajó de ${l.puntaje} a ${l.revisado.puntaje}. ${l.revisado.razon}`),
-      l.freno && el('div', { class: 'estado' }, el('p', { class: 'freno' }, `${l.freno}.`)),
+      l.agenda && el('div', { class: `estado${['enviado', 'respondio', 'programado'].includes(l.agenda.estado) ? ' activo' : ''}` }, el('p', {}, el('b', {}, ESTADO[l.agenda.estado]), `. ${[l.agenda.via === 'LinkedIn' ? 'Por LinkedIn, lo envía Sebastián' : 'Por correo', l.agenda.fecha ? fecha(l.agenda.fecha) : 'sin fecha todavía', l.agenda.hora].filter(Boolean).join(', ')}.`), l.cierre && el('p', {}, `Cierra el ${fecha(l.cierre)}.`), l.falta && el('p', {}, `Falta: ${l.falta[0].toLowerCase()}${l.falta.slice(1)}.`)),
+      ...camino(d, id, { el }),
+      l.freno && el('div', { class: 'estado' }, el('p', { class: 'freno' }, `${l.freno.replace(/\.$/, '')}.`)),
       ...(l.necesidad ? [el('h3', {}, 'Qué necesita'), el('p', {}, l.necesidad)] : []),
       ...(l.senal ? [el('h3', {}, 'La señal'), el('p', {}, l.senal), el('p', { class: 'sub' }, l.fecha && `Vista el ${fecha(l.fecha)}. `, l.evidencia && el('a', { href: l.evidencia, target: '_blank', rel: 'noreferrer noopener' }, 'Abrir la evidencia'))] : []),
       l.hallazgo && el('h3', {}, 'Lo que encontramos'), l.hallazgo && el('p', {}, l.hallazgo),
       el('h3', {}, 'Quién decide'), el('p', {}, [l.decisor, l.cargo].filter(Boolean).join(', ') || 'Todavía no está confirmado.'), l.contacto && el('p', { class: 'sub' }, l.contacto),
-      ...(l.mensaje ? [el('h3', {}, TITULO[l.cola?.estado] || (l.etapa === 'aprobado' ? 'Mensaje aprobado, sin enviar' : 'Mensaje listo, falta tu aprobación')), l.cola?.sale && el('p', { class: 'sub' }, `${l.cola.estado === 'pendiente' ? 'Sale' : 'Salió'} el ${fecha(l.cola.sale.fecha)} a las ${l.cola.sale.hora}, si no tiene frenos`), l.asunto && el('p', { class: 'sub' }, `Asunto: ${l.asunto}`), el('div', { class: 'mensaje' }, l.mensaje)] : [el('h3', {}, 'Mensaje'), el('p', { class: 'sub' }, 'Todavía no está escrito.')])]; },
+      ...(l.mensaje ? [el('h3', {}, TITULO[l.cola?.estado] || (l.agenda?.estado === 'pausa' ? 'Mensaje en pausa' : l.etapa === 'aprobado' ? 'Mensaje aprobado, sin enviar' : 'Mensaje listo, falta tu aprobación')), l.cola?.sale && el('p', { class: 'sub' }, `${l.cola.estado === 'pendiente' ? 'Sale' : 'Salió'} el ${fecha(l.cola.sale.fecha)} a las ${l.cola.sale.hora}, si no tiene frenos`), l.asunto && el('p', { class: 'sub' }, `Asunto: ${l.asunto}`), el('div', { class: 'mensaje' }, l.mensaje)] : [el('h3', {}, 'Mensaje'), el('p', { class: 'sub' }, 'Todavía no está escrito.')])]; },
 };
 
 function pinta() {
   const [tipo, id] = decodeURIComponent(location.hash.slice(1)).split('/');
   const det = DETALLE[tipo]?.(id); actual = det ? { tipo, id } : null;
-  const cont = det || [el('nav', { class: 'pestanas', 'aria-label': 'Vistas' }, [['hoy', 'Hoy'], ['clientes', 'Mejores clientes'], ['equipo', 'Equipo']].map(([k, n]) => el('button', { type: 'button', 'aria-current': String(pestana === k), onclick: () => { pestana = k; pinta(); } }, n))), ...VISTAS[pestana](), ...d.errores.map((e) => el('p', { class: 'aviso freno' }, `${e}.`)), el('p', { class: 'aviso' }, `Datos del ${new Date(d.leido).toLocaleString('es-CO', { day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' })}. Esta oficina no envía nada por su cuenta.`)];
+  const cont = det || lateral() || [el('nav', { class: 'pestanas', 'aria-label': 'Vistas' }, [['hoy', 'Hoy'], ['clientes', 'Mejores clientes'], ['equipo', 'Equipo']].map(([k, n]) => el('button', { type: 'button', 'aria-current': String(pestana === k), onclick: () => { pestana = k; pinta(); } }, n))), ...VISTAS[pestana](), ...d.errores.map((e) => el('p', { class: 'aviso freno' }, `${e}.`)), el('p', { class: 'aviso' }, `Datos del ${new Date(d.leido).toLocaleString('es-CO', { day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit' })}. Esta oficina no envía nada por su cuenta.`)];
   ficha.replaceChildren(...cont.filter(Boolean)); ficha.scrollTop = 0;
+  const caja = $('.taller'), abria = document.body.classList.contains('detalle'); // en celular todo baja en una sola columna: se recuerda dónde ibas
+  if (det && !abria) antes = caja.scrollTop;
+  document.body.classList.toggle('detalle', Boolean(det)); pintaTablero(); if (det) caja.scrollTop = 0; else if (abria) caja.scrollTop = antes;
   document.querySelectorAll('.rotulo').forEach((r) => r.setAttribute('aria-pressed', String(actual?.tipo === 'sala' && r.dataset.id === actual.id)));
   if (escena) { if (actual && actual.tipo !== 'etapa') escena.elegir(actual); else escena.general(); }
   senala(null);
 }
-let sobre = null;
+const lateral = () => modo === 'pipeline' ? turnos(d, { el, abre }) : modo === 'calendario' ? delDia(d, { el, abre, elegido: cal.dia }) : modo === 'tablero' ? faltantes(d, { el, abre }) : null;
+function pintaTablero() {
+  if (modo === 'oficina') return;
+  const t = $('#tablero'), y = t.scrollTop, elegida = actual ? actual.id : null, foco = (q) => $(`#tablero ${q}`)?.focus({ preventScroll: true });
+  cal.dia ??= d.captacion.hoy;
+  const VISTA = {
+    pipeline: () => pipeline(d, { el, abre, elegida, ...pipe, alFase: (f) => { pipe.fase = f; pipe.busca = ''; guarda('fase', f); pintaTablero(); foco('.viaje [aria-pressed="true"]'); }, alBuscar: (q) => { pipe.busca = q; }, alAbrir: (e) => { pipe.abiertas.has(e) ? pipe.abiertas.delete(e) : pipe.abiertas.add(e); pintaTablero(); } }),
+    calendario: () => calendario(d, { el, mes: cal.mes, elegido: cal.dia, tipos: cal.tipos, alMes: (m) => { cal.mes = m; pintaTablero(); foco('.paso-mes button'); }, alDia: (f) => { cal.dia = f; actual ? abre() : pinta(); foco(`[data-dia="${f}"]`); if (innerWidth <= 860) ficha.scrollIntoView(); }, alTipo: (k) => { cal.tipos.has(k) ? cal.tipos.delete(k) : cal.tipos.add(k); pintaTablero(); foco(`.filtros .t-${k}`); } }),
+    tablero: () => tablero(d, { el, medida: medidor(d, { el, cuenta }) }),
+  };
+  t.replaceChildren(...VISTA[modo]().filter(Boolean)); t.scrollTop = y; frescura();
+}
+// Qué tan viejos son los datos: si el computador que los manda se apaga, la pantalla lo dice.
+function frescura() {
+  const e = $('#frescura'); if (!e) return;
+  const m = Math.max(0, Math.floor((Date.now() - Date.parse(d.leido)) / 6e4)), viejo = m >= 30;
+  e.classList.toggle('viejo', viejo);
+  e.textContent = m < 1 ? 'En vivo. Actualizado hace unos segundos' : m < 60 ? `${viejo ? 'Sin datos nuevos desde hace' : 'Actualizado hace'} ${m} min` : `Sin datos nuevos desde hace ${m < 2880 ? `${Math.floor(m / 60)} h` : `${Math.floor(m / 1440)} días`}. Revisa que el computador de Invent esté encendido`;
+}
+function cambia(m) {
+  modo = !d?.captacion ? 'oficina' : !d.recorrido && ['pipeline', 'calendario'].includes(m) ? 'tablero' : m; guarda('modo', modo);
+  document.body.classList.toggle('en-tablero', modo !== 'oficina'); $('#recorrido').hidden = ['pipeline', 'calendario'].includes(modo); $('#tablero').scrollTop = 0;
+  $('#tablero').setAttribute('aria-label', { pipeline: 'Pipeline de clientes', calendario: 'Calendario', tablero: 'Captación de clientes' }[modo] || '');
+  document.querySelectorAll('[data-modo]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.modo === modo)));
+  if (modo === 'oficina' && !escena && !montando) montar3d();
+  if (modo === 'oficina' && atrasada) return location.reload();
+  pinta(); if (modo === 'oficina') dispatchEvent(new Event('resize'));
+}
+let antes = 0, sobre = null, montando = false, atrasada = false;
 function senala(u) { // un solo globo: el de quien tocas o, si no, el de quien elegiste
   sobre = u || (actual?.tipo === 'persona' || actual?.tipo === 'lead' ? { tipo: actual.tipo, id: actual.id } : null);
   const l = sobre?.tipo === 'lead' && d.leads.find((x) => x.id === sobre.id), p = sobre?.tipo === 'persona' && persona(sobre.id);
@@ -104,19 +147,35 @@ const plano = (si) => { document.body.classList.toggle('sin3d', si); $('#plano')
 
 async function abrir() {
   try { const r = await fetch('/api/oficina/estado'); if (!r.ok) { const falla = await r.json().catch(() => ({})); $('#cargando').textContent = falla.error || 'No se pudo leer el estado de la oficina. Vuelve a cargar la página.'; return; } d = await r.json(); } catch { $('#cargando').textContent = 'No se pudo leer el estado de la oficina. Vuelve a cargar la página.'; return; }
-  recorrido(); pinta();
+  $('.modos').hidden = !d.captacion; document.querySelectorAll('[data-modo="pipeline"], [data-modo="calendario"]').forEach((b) => { b.hidden = !d.recorrido; }); recorrido(); cambia(modo);
+  const firma = (x) => JSON.stringify([x.leads, x.tareas, x.captacion, x.recorrido, x.correo]); let vista = firma(d);
+  const revisa = async () => {
+    if (document.hidden) return;
+    try {
+      const r = await fetch('/api/oficina/estado'); if (!r.ok) return;
+      const n = await r.json(), igual = firma(n) === vista;
+      if (igual) { d.leido = n.leido; frescura(); return; }
+      vista = firma(n);
+      if (modo === 'oficina') return location.reload(); // la escena 3D se arma una sola vez con los datos
+      d = n; atrasada = Boolean(escena); const y = ficha.scrollTop, caja = $('.taller'), z = caja.scrollTop; recorrido(); pinta(); ficha.scrollTop = y; caja.scrollTop = z;
+    } catch { frescura(); /* se reintenta en la próxima vuelta */ }
+  };
+  setInterval(revisa, 15000); document.addEventListener('visibilitychange', revisa);
+}
+async function montar3d() {
+  montando = true;
   try {
-    const { montar } = await import('./escena.js?v=842084a624');
+    const { montar } = await import('./escena.js?v=2917b57af5');
     escena = await montar($('#lienzo'), d, { alElegir: (u) => abre(u.tipo, u.id), alPasar: senala, quieto: matchMedia('(prefers-reduced-motion: reduce)').matches });
     $('#rotulos').replaceChildren(...d.salas.map((s) => el('button', { type: 'button', class: 'rotulo', 'data-id': s.id, 'aria-pressed': 'false', onclick: () => abre('sala', s.id) }, s.nombre)));
     escena.alDibujar(coloca); window.oficina = escena; pinta(); $('#cargando').remove();
   } catch (e) { console.error(e); plano(true); $('#plano').hidden = true; $('#cargando').textContent = 'Este equipo no pudo abrir el 3D. Toda la información está abajo.'; }
-  const firma = (x) => JSON.stringify([x.leads, x.tareas]); let vista = firma(d);
-  setInterval(async () => { if (document.hidden) return; try { const r = await fetch('/api/oficina/estado'); if (!r.ok) return; const n = await r.json(); if (firma(n) !== vista) { vista = firma(n); location.reload(); } } catch { /* se reintenta al minuto */ } }, 60000);
+  montando = false;
 }
 addEventListener('hashchange', () => { pinta(); if (actual) ficha.focus({ preventScroll: true }); });
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && actual) abre(); });
 $('#general').addEventListener('click', () => abre());
 $('#plano').addEventListener('click', () => plano(!document.body.classList.contains('sin3d')));
+document.querySelectorAll('[data-modo]').forEach((b) => b.addEventListener('click', () => cambia(b.dataset.modo)));
 document.body.classList.toggle('en-crm', self !== top);
 abrir();
