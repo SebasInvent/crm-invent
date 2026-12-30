@@ -8,14 +8,20 @@
 <title>Invent Oficina · Área comercial</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2316171a'/%3E%3Cpath d='M9 23V9h14v14' fill='none' stroke='%2300d4ff' stroke-width='3'/%3E%3C/svg%3E">
 <link rel="preload" href="./fuentes/schibsted-grotesk.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="./estilo.css?v=842084a624">
-<script type="importmap">{"imports":{"three":"./three/three.module.js?v=842084a624","three/addons/":"./three/examples/jsm/"}}</script>
+<link rel="stylesheet" href="./estilo.css?v=2917b57af5">
+<script type="importmap">{"imports":{"three":"./three/three.module.js?v=2917b57af5","three/addons/":"./three/examples/jsm/"}}</script>
 </head>
 <body>
 <a class="saltar" href="#ficha">Ir a la información</a>
 <header class="cabeza">
   <img src="./logo.svg" alt="Invent" width="89" height="15">
   <h1>Oficina comercial</h1>
+  <div class="modos" role="group" aria-label="Qué quieres ver">
+    <button type="button" data-modo="pipeline" aria-pressed="true">Pipeline</button>
+    <button type="button" data-modo="calendario" aria-pressed="false">Calendario</button>
+    <button type="button" data-modo="tablero" aria-pressed="false">Captación</button>
+    <button type="button" data-modo="oficina" aria-pressed="false">Oficina 3D</button>
+  </div>
 </header>
 <main class="taller">
   <section class="maqueta" aria-label="Maqueta de la oficina">
@@ -28,9 +34,10 @@
       <button type="button" id="plano" aria-pressed="false">Sin 3D</button>
     </div>
   </section>
+  <section id="tablero" class="tablero" aria-label="Captación de clientes"></section>
   <aside id="ficha" class="ficha" tabindex="-1" aria-live="polite"></aside>
 </main>
 <nav id="recorrido" class="recorrido" aria-label="Recorrido de la venta"></nav>
-<script type="module" src="./app.js?v=842084a624"></script>
+<script type="module" src="./app.js?v=2917b57af5"></script>
 </body>
 </html>

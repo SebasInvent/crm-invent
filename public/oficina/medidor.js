@@ -1,0 +1,25 @@
+// El medidor del correo: qué tanta fuerza tiene cada buzón, cuántos mensajes caben y cuántos clientes puede traer.
+const miles = (n) => Math.round(n).toLocaleString('es-CO'), dia = (f) => new Date(`${f}T12:00:00Z`);
+const corta = (f) => new Intl.DateTimeFormat('es-CO', { timeZone: 'UTC', day: 'numeric', month: 'short' }).format(dia(f)).replace(/ de |\./g, ' ').trim();
+const rango = (n) => n < 1 ? 'menos de 1' : miles(n);
+
+export function medidor(d, { el, cuenta }) {
+  const c = d.correo; if (!c) return null;
+  const [b, ...otros] = [...c.buzones].sort((x, y) => y.principal - x.principal), sube = b.factores.filter((f) => f.sube && f.puntos < f.de).sort((x, y) => (y.nombre === 'Dominio renovado') - (x.nombre === 'Dominio renovado') || (x.nombre === 'Edad del dominio') - (y.nombre === 'Edad del dominio') || (y.de - y.puntos) - (x.de - x.puntos));
+  const urgente = b.diasParaVencer <= 60, caben = c.semanas.reduce((a, s) => a + s.caben, 0), pedidos = c.semanas.reduce((a, s) => a + s.pedidos, 0);
+  const factor = (f) => el('li', {}, el('b', {}, f.nombre), el('span', {}, f.puntos == null ? 'Sin medir' : `${f.puntos} de ${f.de}`), el('i', { class: 'regla', 'aria-hidden': 'true' }, el('i', { style: `width:${f.puntos == null ? 0 : (f.puntos / f.de) * 100}%` })), el('p', {}, f.dice, '.'));
+  const salida = el('p', { class: 'cuentas', 'aria-live': 'polite' });
+  const calcula = () => { const r = caben * cuenta.responden / 100, v = r * cuenta.compran / 100; salida.replaceChildren(el('b', {}, rango(r)), ` ${r >= .5 && r < 1.5 ? 'respuesta' : 'respuestas'} y `, el('b', {}, rango(v)), ` ${v < 1.5 ? 'cliente nuevo' : 'clientes nuevos'} en cuatro semanas`); };
+  const perilla = (k, texto, max, paso) => { const v = el('output', {}); const pon = () => { v.textContent = `${String(cuenta[k]).replace('.', ',')} de cada 100`; }; pon(); return el('label', { class: 'perilla' }, el('span', {}, texto), v, el('input', { type: 'range', min: '0', max: String(max), step: String(paso), value: String(cuenta[k]), oninput: (e) => { cuenta[k] = Number(e.target.value); pon(); calcula(); } })); };
+  calcula();
+  return el('section', { class: 'medidor' }, el('h3', {}, 'Fuerza del correo'),
+    el('div', { class: 'fuerza' },
+      el('div', { class: 'aguja' }, el('p', { class: 'grande' }, String(b.puntos), el('small', {}, ` de ${b.de}`)), el('p', { class: 'nivel' }, b.nivel), el('div', { class: 'escala', role: 'img', 'aria-label': `${b.puntos} puntos de ${b.de}. Desde 60 es bueno y desde 80, fuerte` }, el('i', { style: `left:${(b.puntos / b.de) * 100}%` })), el('div', { class: 'marcas', 'aria-hidden': 'true' }, [['0', 0], ['40', 40], ['60', 60], ['80', 80], ['100', 100]].map(([t, x]) => el('span', { style: `left:${x}%` }, t))), el('p', { class: 'sub' }, b.correo),
+        urgente && el('p', { class: 'urge' }, b.diasParaVencer < 0 ? 'El dominio está vencido: no salen ni entran correos.' : `El dominio vence el ${corta(b.vence)}, en ${b.diasParaVencer} días. Si no se renueva, se caen el correo y la web.`)),
+      el('div', {}, el('h4', {}, 'Qué lo sube más'), el('ol', { class: 'sube' }, sube.slice(0, 5).map((f) => el('li', {}, el('b', {}, `+${f.de - f.puntos}`), el('span', {}, f.sube)))))),
+    el('details', { class: 'mas' }, el('summary', {}, 'Ver de dónde sale cada punto'), el('ul', { class: 'factores' }, b.factores.map(factor)), el('p', { class: 'aviso' }, `La escala es de Invent, no de Google ni de Zoho. Los permisos se leen en vivo; los envíos se contaron en Zoho el ${corta(c.medido)}.`)),
+    ...otros.map((o) => el('details', { class: 'mas' }, el('summary', {}, `${o.correo}: ${o.puntos} de ${o.de} puntos medidos`), el('ul', { class: 'factores' }, o.factores.map(factor)))),
+    c.semanas.length > 0 && el('div', { class: 'cupos' }, el('h4', {}, `Caben ${miles(caben)} correos en cuatro semanas y ya hay ${miles(pedidos)} pedidos`), el('ul', {}, c.semanas.map((s) => { const m = Math.max(s.caben, s.pedidos, 1); return el('li', {}, el('span', {}, `${corta(s.desde)} a ${corta(s.hasta)}`), el('i', { class: 'cupo', 'aria-hidden': 'true' }, el('i', { class: s.pedidos > s.caben ? 'pasa' : '', style: `width:${(s.pedidos / m) * 100}%` })), el('b', { class: s.pedidos > s.caben ? 'freno' : null }, s.pedidos > s.caben ? `Sobran ${s.pedidos - s.caben}` : `Quedan ${s.caben - s.pedidos}`)); })), el('p', { class: 'sub' }, 'El cupo sube cada semana para no quemar el correo: 10, 15 y 20 al día. Es un tope de cuidado que puso Invent.')),
+    el('div', { class: 'captura' }, el('h4', {}, 'Cuántos clientes puede traer si se llena el cupo'), el('div', { class: 'perillas' }, perilla('responden', 'Responden', 15, .5), perilla('compran', 'De quienes responden, compran', 50, 5)), salida,
+      el('p', { class: 'sub' }, `Es un cálculo con supuestos que puedes mover, no un pronóstico. Hasta ahora respondieron ${c.respuestas} de ${c.primeros} empresas nuevas; con tan pocas no se puede proyectar. El 3,5 inicial se parece al promedio de 2026 que publica Instantly, que vende este servicio.`)));
+}
